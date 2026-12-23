@@ -7,216 +7,194 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
-import android.widget.GridLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
-import android.content.pm.PackageManager
-import android.content.SharedPreferences
-import kotlin.math.max
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private lateinit var prefs: SharedPreferences
+    private val ink = Color.rgb(35, 38, 43)
+    private val muted = Color.rgb(105, 110, 118)
+    private var quality = "MEDIUM"
+    private var animationSeconds = 0.8f
     private lateinit var root: LinearLayout
-    private var downX = 0f
-    private var downY = 0f
-    private var longPressTriggered = false
-    private val handler = Handler(Looper.getMainLooper())
-    private var longPressTask: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("liquid_glass", MODE_PRIVATE)
-        buildHome()
+        window.statusBarColor = Color.rgb(224, 228, 233)
+        window.navigationBarColor = Color.rgb(224, 228, 233)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        showHome()
     }
+
+    private fun bg(color: Int, radius: Float, stroke: Int = Color.TRANSPARENT): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun glass(color: Int = 0x66FFFFFF): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(25).toFloat()
-            setStroke(dp(1), 0x88FFFFFF.toInt())
-        }
-
-    private fun text(value: String, size: Float, color: Int = Color.WHITE): TextView =
+    private fun text(value: String, size: Float, color: Int = ink, bold: Boolean = false): TextView =
         TextView(this).apply {
             text = value
             textSize = size
             setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            includeFontPadding = false
         }
 
-    private fun buildHome() {
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        background = bg(Color.argb(190, 255, 255, 255), dp(25).toFloat(), Color.argb(150,255,255,255))
+        elevation = dp(3).toFloat()
+    }
+
+    private fun addGap(parent: LinearLayout, height: Int) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun showHome() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(34), dp(18), dp(18))
+            setPadding(dp(20), dp(18), dp(20), dp(14))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFFBFC4CC.toInt(), 0xFFE9E9EC.toInt(), 0xFF858B96.toInt())
+                intArrayOf(Color.rgb(226,230,235), Color.rgb(197,204,213), Color.rgb(235,237,240))
             )
         }
-        root.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    longPressTriggered = false
-                    longPressTask = Runnable {
-                        longPressTriggered = true
-                        showSettings()
-                    }
-                    handler.postDelayed(longPressTask!!, 550)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    longPressTask?.let { handler.removeCallbacks(it) }
-                }
-            }
-            true
-        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        setContentView(scroll)
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text("COMET", 12f, muted, true), LinearLayout.LayoutParams(0, dp(28), 1f))
+        top.addView(text("6.7  ·  •••", 12f, muted, true))
+        root.addView(top)
+        addGap(root, 34)
+
+        val date = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+        root.addView(text(date.uppercase(Locale.getDefault()), 11f, muted, true))
+        addGap(root, 8)
+        root.addView(text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()), 58f, ink, false).apply {
             gravity = Gravity.CENTER_VERTICAL
-        }
-        val time = text("9:41", 17f, 0xFF24262A.toInt())
-        header.addView(time, LinearLayout.LayoutParams(0, dp(36), 1f))
-        header.addView(text("●  4G   ▰", 13f, 0xFF24262A.toInt()))
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(40)))
-
-        val island = text("•  Liquid Glass  •", 13f)
-        island.background = GradientDrawable().apply {
-            setColor(Color.BLACK); cornerRadius = dp(40).toFloat()
-        }
-        root.addView(island, LinearLayout.LayoutParams(dp(178), dp(42)).apply {
-            gravity = Gravity.CENTER; topMargin = dp(8); bottomMargin = dp(24)
         })
+        addGap(root, 18)
 
-        val date = text("TUESDAY, DECEMBER 22", 12f, 0xFF34363A.toInt())
-        root.addView(date, LinearLayout.LayoutParams(-1, dp(28)))
-        val clock = text("09:41", 54f, 0xFF202226.toInt()).apply {
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        val island = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            background = bg(Color.rgb(34,36,40), dp(30).toFloat())
         }
-        root.addView(clock, LinearLayout.LayoutParams(-1, dp(82)))
+        island.addView(text("●     COMETOS", 11f, Color.WHITE, true))
+        root.addView(island, LinearLayout.LayoutParams(-1, dp(42)))
+        addGap(root, 22)
 
-        val grid = GridLayout(this).apply {
-            columnCount = 4
-            useDefaultMargins = true
+        val widget = card()
+        widget.addView(text("Good to see you", 20f, ink, true))
+        addGap(widget, 5)
+        widget.addView(text("A calm space. Everything in its place.", 13f, muted))
+        root.addView(widget, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 18)
+
+        root.addView(text("YOUR APPS", 11f, muted, true).apply { gravity = Gravity.START })
+        addGap(root, 10)
+        val appsCard = card()
+        val apps = installedApps().take(12)
+        if (apps.isEmpty()) {
+            appsCard.addView(text("No apps found", 14f, muted))
+        } else {
+            for (chunk in apps.chunked(4)) {
+                val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                chunk.forEach { resolve ->
+                    val item = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(5), dp(10), dp(5), dp(10))
+                        val icon = text(resolve.loadLabel(packageManager).toString().take(1).uppercase(), 21f, ink, true)
+                        icon.background = bg(Color.argb(220,245,246,248), dp(17).toFloat())
+                        addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+                        val label = text(resolve.loadLabel(packageManager).toString(), 10f, ink)
+                        label.maxLines = 1
+                        addView(label, LinearLayout.LayoutParams(-1, dp(24)))
+                        setOnClickListener {
+                            val launch = packageManager.getLaunchIntentForPackage(resolve.activityInfo.packageName)
+                            if (launch != null) startActivity(launch)
+                        }
+                    }
+                    row.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                appsCard.addView(row)
+            }
         }
-        val apps = getLaunchableApps().take(20)
-        apps.forEach { app ->
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(3), dp(6), dp(3), dp(6))
-            }
-            val icon = ImageView(this).apply {
-                setImageDrawable(app.loadIcon(packageManager))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = glass(0x99FFFFFF.toInt())
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-            }
-            tile.addView(icon, LinearLayout.LayoutParams(dp(58), dp(58)))
-            tile.addView(text(app.loadLabel(packageManager).toString().take(12), 10f, Color.WHITE),
-                LinearLayout.LayoutParams(dp(76), dp(25)))
-            tile.setOnClickListener {
-                val launch = packageManager.getLaunchIntentForPackage(app.activityInfo.packageName)
-                if (launch != null) startActivity(launch)
-            }
-            grid.addView(tile, GridLayout.LayoutParams().apply {
-                width = 0; height = dp(96); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            })
-        }
-        root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(appsCard, LinearLayout.LayoutParams(-1, -2))
+        addGap(root, 18)
 
         val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = glass(0x77FFFFFF)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = bg(Color.argb(205,255,255,255), dp(28).toFloat(), Color.argb(170,255,255,255))
         }
-        apps.take(4).forEach { app ->
-            val icon = ImageView(this).apply {
-                setImageDrawable(app.loadIcon(packageManager))
-                background = glass(0x99FFFFFF.toInt())
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setOnClickListener {
-                    packageManager.getLaunchIntentForPackage(app.activityInfo.packageName)?.let { startActivity(it) }
+        listOf("Phone", "Messages", "Camera", "Settings").forEach { label ->
+            val t = text(label.take(1), 18f, ink, true)
+            t.background = bg(Color.argb(220,238,240,243), dp(18).toFloat())
+            val lp = LinearLayout.LayoutParams(0, dp(48), 1f)
+            lp.setMargins(dp(4), 0, dp(4), 0)
+            dock.addView(t, lp)
+            t.setOnClickListener {
+                val intent = when(label) {
+                    "Phone" -> Intent(Intent.ACTION_DIAL)
+                    "Messages" -> Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_MESSAGING")
+                    "Camera" -> Intent("android.media.action.IMAGE_CAPTURE")
+                    else -> Intent(android.provider.Settings.ACTION_SETTINGS)
                 }
+                try { startActivity(intent) } catch (_: Exception) { openSettings() }
             }
-            dock.addView(icon, LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                setMargins(dp(5), 0, dp(5), 0)
-            })
         }
-        root.addView(dock, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(8) })
-        setContentView(root)
-        root.alpha = 0f
-        root.animate().alpha(1f).setDuration(animationDuration()).setInterpolator(DecelerateInterpolator()).start()
+        root.addView(dock, LinearLayout.LayoutParams(-1, dp(68)))
+        root.setOnLongClickListener { openSettings(); true }
+        scroll.setOnLongClickListener { openSettings(); true }
+        root.setOnClickListener { }
+        root.contentDescription = "Long press empty space to open CometOS settings"
+        addGap(root, 8)
+        root.addView(text("HOLD EMPTY SPACE  ·  SETTINGS", 9f, muted, true))
     }
 
-    private fun getLaunchableApps(): List<android.content.pm.ResolveInfo> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            .filter { it.activityInfo.packageName != packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-    }
+    private fun installedApps() = packageManager.queryIntentActivities(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+    ).filter { it.activityInfo.packageName != packageName }
+        .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
 
-    private fun animationDuration() = prefs.getInt("duration", 500).toLong()
-
-    private fun showSettings() {
-        val options = arrayOf(
-            "Графика: ${prefs.getString("quality", "HIGH")}",
-            "Длительность анимации: ${prefs.getInt("duration", 500)} мс",
-            "Сменить обои",
-            "Информация о возможностях"
-        )
+    private fun openSettings() {
+        val options = arrayOf("ULTRA", "HIGH", "MEDIUM", "LOW")
         AlertDialog.Builder(this)
-            .setTitle("Liquid Glass • Настройки")
-            .setItems(options) { _, which ->
+            .setTitle("CometOS 6.7  ·  Settings")
+            .setItems(arrayOf(
+                "Graphics: $quality",
+                "Performance mode",
+                "Animation: ${"%.2f".format(Locale.US, animationSeconds)} sec",
+                "Wallpaper & appearance",
+                "About CometOS"
+            )) { _, which ->
                 when (which) {
-                    0 -> chooseQuality()
-                    1 -> chooseDuration()
-                    2 -> {
-                        val pick = Intent(Intent.ACTION_SET_WALLPAPER)
-                        startActivity(pick)
-                    }
-                    3 -> AlertDialog.Builder(this).setTitle("Liquid Glass 0.1")
-                        .setMessage("Сейчас доступны главный экран, список приложений, стеклянные плитки, док и базовые настройки. Экран блокировки, системные панели и Dynamic Island требуют отдельных компонентов и разрешений Android.")
-                        .setPositiveButton("Понятно", null).show()
+                    0 -> AlertDialog.Builder(this).setTitle("Graphics quality").setSingleChoiceItems(options, options.indexOf(quality)) { d, i ->
+                        quality = options[i]; d.dismiss(); openSettings()
+                    }.setNegativeButton("Close", null).show()
+                    1 -> AlertDialog.Builder(this).setMessage("Performance mode keeps effects lightweight for devices with 2 GB RAM.").setPositiveButton("Enable", null).show()
+                    2 -> AlertDialog.Builder(this).setTitle("Animation duration").setSingleChoiceItems(arrayOf("0.36 sec", "0.60 sec", "0.80 sec", "1.20 sec", "2.00 sec"), -1) { d, i ->
+                        animationSeconds = floatArrayOf(.36f,.60f,.80f,1.2f,2f)[i]; d.dismiss(); openSettings()
+                    }.setNegativeButton("Close", null).show()
+                    3 -> AlertDialog.Builder(this).setMessage("Wallpaper customization will be added in a later build.").setPositiveButton("OK", null).show()
+                    4 -> AlertDialog.Builder(this).setMessage("CometOS 6.7\\nA lightweight glass-style Android home screen.").setPositiveButton("OK", null).show()
                 }
-            }.setNegativeButton("Закрыть", null).show()
+            }.setNegativeButton("Close", null).show()
     }
-
-    private fun chooseQuality() {
-        val modes = arrayOf("ULTRA", "HIGH", "MEDIUM", "LOW", "Performance Mode")
-        AlertDialog.Builder(this).setTitle("Графика")
-            .setSingleChoiceItems(modes, modes.indexOf(prefs.getString("quality", "HIGH"))) { dialog, which ->
-                prefs.edit().putString("quality", modes[which]).apply()
-                dialog.dismiss()
-                Toast.makeText(this, "Режим: ${modes[which]}", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Отмена", null).show()
-    }
-
-    private fun chooseDuration() {
-        val values = arrayOf("360 мс", "500 мс", "800 мс", "1200 мс", "1600 мс", "2000 мс")
-        val millis = intArrayOf(360, 500, 800, 1200, 1600, 2000)
-        val current = millis.indices.minByOrNull { kotlin.math.abs(millis[it] - animationDuration()) } ?: 1
-        AlertDialog.Builder(this).setTitle("Длительность анимации")
-            .setSingleChoiceItems(values, current) { dialog, which ->
-                prefs.edit().putInt("duration", millis[which]).apply()
-                dialog.dismiss()
-                buildHome()
-            }.setNegativeButton("Отмена", null).show()
-    }
-
 }
